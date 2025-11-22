@@ -40,13 +40,20 @@ export default function Home() {
       return;
     }
     
+    let urlToAnalyze = url.trim();
+    
+    // Add https:// if no protocol is specified
+    if (!urlToAnalyze.startsWith('http://') && !urlToAnalyze.startsWith('https://')) {
+      urlToAnalyze = 'https://' + urlToAnalyze;
+    }
+    
     try {
-      new URL(url);
-      analyzeMutation.mutate({ url });
+      new URL(urlToAnalyze);
+      analyzeMutation.mutate({ url: urlToAnalyze });
     } catch {
       toast({
         title: "Invalid URL",
-        description: "Please enter a valid URL (e.g., https://example.com)",
+        description: "Please enter a valid URL (e.g., example.com or https://example.com)",
         variant: "destructive",
       });
     }
@@ -81,30 +88,30 @@ export default function Home() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="max-w-7xl mx-auto px-4 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Search className="w-5 h-5 text-primary" />
-            <h1 className="text-lg font-semibold">SEO Meta Tag Analyzer</h1>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2 min-w-0">
+            <Search className="w-4 sm:w-5 h-4 sm:h-5 text-primary shrink-0" />
+            <h1 className="text-base sm:text-lg font-semibold truncate">SEO Meta Tag Analyzer</h1>
           </div>
         </div>
       </header>
 
       {/* Hero/Input Section */}
-      <section className="py-12 px-4">
+      <section className="py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mx-auto">
-          <div className="text-center mb-8">
-            <h2 className="text-3xl font-semibold mb-3">Analyze Your Website's SEO</h2>
-            <p className="text-muted-foreground">
+          <div className="text-center mb-6 sm:mb-8">
+            <h2 className="text-2xl sm:text-3xl font-semibold mb-2 sm:mb-3">Analyze Your Website's SEO</h2>
+            <p className="text-sm sm:text-base text-muted-foreground">
               Check meta tags, preview search results, and get optimization recommendations
             </p>
           </div>
 
-          <form onSubmit={handleAnalyze} className="flex gap-3">
+          <form onSubmit={handleAnalyze} className="flex flex-col sm:flex-row gap-3">
             <div className="flex-1 relative">
               <Globe className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
               <Input
                 type="url"
-                placeholder="https://example.com"
+                placeholder="example.com"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 className="pl-12 h-14 text-base rounded-xl"
@@ -114,7 +121,7 @@ export default function Home() {
             <Button 
               type="submit" 
               size="lg" 
-              className="h-14 px-8 rounded-xl"
+              className="h-14 px-6 sm:px-8 rounded-xl shrink-0"
               disabled={analyzeMutation.isPending}
               data-testid="button-analyze"
             >
@@ -125,7 +132,7 @@ export default function Home() {
           {/* Example URLs */}
           {!analyzeMutation.data && !analyzeMutation.isPending && (
             <div className="mt-6 text-center">
-              <p className="text-sm text-muted-foreground mb-3">Try an example:</p>
+              <p className="text-xs sm:text-sm text-muted-foreground mb-3">Try an example:</p>
               <div className="flex flex-wrap gap-2 justify-center">
                 {["https://github.com", "https://vercel.com", "https://stripe.com"].map((exampleUrl) => (
                   <Button
@@ -149,12 +156,12 @@ export default function Home() {
 
       {/* Results Section */}
       {(analyzeMutation.isPending || analyzeMutation.data) && (
-        <section className="px-4 pb-12">
+        <section className="px-4 sm:px-6 lg:px-8 pb-8 sm:pb-12">
           <div className="max-w-7xl mx-auto">
             {analyzeMutation.isPending && <AnalysisLoadingState />}
 
             {analyzeMutation.data && (
-              <div className="grid lg:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
                 {/* Left Column: Meta Tags & Validation */}
                 <div className="space-y-6">
                   {/* SEO Score */}
@@ -287,16 +294,16 @@ function ScoreCard({ score }: { score: number }) {
 
   return (
     <Card data-testid="card-seo-score">
-      <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-2">
-        <div>
+      <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 space-y-0 pb-2">
+        <div className="min-w-0">
           <CardTitle>SEO Score</CardTitle>
           <CardDescription>Overall optimization rating</CardDescription>
         </div>
         <div className="text-right">
-          <div className={`text-4xl font-bold ${getScoreColor(score)}`} data-testid="text-score">
+          <div className={`text-3xl sm:text-4xl font-bold ${getScoreColor(score)}`} data-testid="text-score">
             {score}
           </div>
-          <div className="text-sm text-muted-foreground">{getScoreLabel(score)}</div>
+          <div className="text-xs sm:text-sm text-muted-foreground">{getScoreLabel(score)}</div>
         </div>
       </CardHeader>
     </Card>
@@ -331,13 +338,13 @@ function MetaTagsCard({
       <CardHeader>
         <CardTitle className="text-lg">{title}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-3 px-4 sm:px-6">
         {tags.map((tag, index) => (
           <div key={index} className="space-y-1">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2 min-w-0">
                 {getStatusIcon(tag.status)}
-                <span className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+                <span className="text-xs sm:text-sm font-medium uppercase tracking-wide text-muted-foreground">
                   {tag.name}
                 </span>
               </div>
@@ -351,7 +358,7 @@ function MetaTagsCard({
                 <Copy className="w-3.5 h-3.5" />
               </Button>
             </div>
-            <p className="text-sm font-mono pl-6 break-words" data-testid={`text-${tag.name.toLowerCase()}-value`}>
+            <p className="text-xs sm:text-sm font-mono pl-6 break-words overflow-hidden" data-testid={`text-${tag.name.toLowerCase()}-value`}>
               {tag.content}
             </p>
             {index < tags.length - 1 && <Separator className="mt-3" />}
@@ -401,21 +408,21 @@ function ValidationCard({ issues }: { issues: Array<any> }) {
           {criticalIssues.length} critical · {warnings.length} warnings · {suggestions.length} suggestions
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 px-4 sm:px-6">
         {issues.map((issue, index) => (
           <div key={index} className="space-y-2" data-testid={`issue-${index}`}>
-            <div className="flex items-start gap-3">
-              <div className="pt-0.5">{getSeverityBadge(issue.severity)}</div>
+            <div className="flex items-start gap-2 sm:gap-3">
+              <div className="pt-0.5 shrink-0">{getSeverityBadge(issue.severity)}</div>
               <div className="flex-1 min-w-0">
-                <h4 className="text-sm font-medium">{issue.title}</h4>
-                <p className="text-sm text-muted-foreground mt-1">{issue.description}</p>
+                <h4 className="text-xs sm:text-sm font-medium break-words">{issue.title}</h4>
+                <p className="text-xs sm:text-sm text-muted-foreground mt-1">{issue.description}</p>
                 {issue.currentValue && (
-                  <p className="text-xs font-mono text-muted-foreground mt-2">
+                  <p className="text-xs font-mono text-muted-foreground mt-2 break-all">
                     Current: {issue.currentValue}
                   </p>
                 )}
                 {issue.recommendedValue && (
-                  <p className="text-xs font-mono text-green-700 dark:text-green-400 mt-1">
+                  <p className="text-xs font-mono text-green-700 dark:text-green-400 mt-1 break-all">
                     Recommended: {issue.recommendedValue}
                   </p>
                 )}
@@ -440,16 +447,16 @@ function GooglePreview({ url, title, description }: { url: string; title: string
         <CardTitle className="text-lg">Google Search Preview</CardTitle>
         <CardDescription>How your page appears in search results</CardDescription>
       </CardHeader>
-      <CardContent>
-        <div className="p-4 bg-muted rounded-md space-y-1">
-          <div className="text-xs text-green-700 dark:text-green-500 flex items-center gap-1">
-            <Globe className="w-3 h-3" />
+      <CardContent className="px-4 sm:px-6">
+        <div className="p-3 sm:p-4 bg-muted rounded-md space-y-1">
+          <div className="text-xs text-green-700 dark:text-green-500 flex items-center gap-1 break-all">
+            <Globe className="w-3 h-3 shrink-0" />
             {displayUrl}
           </div>
-          <h3 className="text-xl text-blue-700 dark:text-blue-400 hover:underline cursor-pointer font-sans" data-testid="text-google-title">
+          <h3 className="text-lg sm:text-xl text-blue-700 dark:text-blue-400 hover:underline cursor-pointer font-sans break-words" data-testid="text-google-title">
             {title}
           </h3>
-          <p className="text-sm text-foreground/80" data-testid="text-google-description">
+          <p className="text-xs sm:text-sm text-foreground/80" data-testid="text-google-description">
             {truncatedDescription}
           </p>
           <div className="text-xs text-muted-foreground pt-2">
@@ -472,7 +479,7 @@ function FacebookPreview({ title, description, image, url }: { title: string; de
         <CardTitle className="text-lg">Facebook Preview</CardTitle>
         <CardDescription>How your page appears when shared on Facebook</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-4 sm:px-6">
         <div className="border rounded-md overflow-hidden bg-card">
           {image ? (
             <div className="aspect-[1.91/1] bg-muted flex items-center justify-center">
@@ -480,12 +487,12 @@ function FacebookPreview({ title, description, image, url }: { title: string; de
             </div>
           ) : (
             <div className="aspect-[1.91/1] bg-muted flex items-center justify-center">
-              <Globe className="w-16 h-16 text-muted-foreground/30" />
+              <Globe className="w-12 sm:w-16 h-12 sm:h-16 text-muted-foreground/30" />
             </div>
           )}
-          <div className="p-3 bg-muted/30 space-y-1">
-            <div className="text-xs text-muted-foreground uppercase">{displayUrl}</div>
-            <h4 className="font-semibold text-sm line-clamp-2" data-testid="text-facebook-title">{title}</h4>
+          <div className="p-2 sm:p-3 bg-muted/30 space-y-1">
+            <div className="text-xs text-muted-foreground uppercase break-all">{displayUrl}</div>
+            <h4 className="font-semibold text-xs sm:text-sm line-clamp-2 break-words" data-testid="text-facebook-title">{title}</h4>
             <p className="text-xs text-muted-foreground line-clamp-2" data-testid="text-facebook-description">
               {truncatedDescription}
             </p>
@@ -507,7 +514,7 @@ function TwitterPreview({ title, description, image, url }: { title: string; des
         <CardTitle className="text-lg">Twitter Preview</CardTitle>
         <CardDescription>How your page appears when shared on Twitter/X</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-4 sm:px-6">
         <div className="border rounded-xl overflow-hidden bg-card">
           {image ? (
             <div className="aspect-[2/1] bg-muted flex items-center justify-center">
@@ -515,12 +522,12 @@ function TwitterPreview({ title, description, image, url }: { title: string; des
             </div>
           ) : (
             <div className="aspect-[2/1] bg-muted flex items-center justify-center">
-              <Globe className="w-16 h-16 text-muted-foreground/30" />
+              <Globe className="w-12 sm:w-16 h-12 sm:h-16 text-muted-foreground/30" />
             </div>
           )}
-          <div className="p-3 space-y-1 border-t">
-            <div className="text-xs text-muted-foreground">{displayUrl}</div>
-            <h4 className="font-semibold text-sm line-clamp-1" data-testid="text-twitter-title">{title}</h4>
+          <div className="p-2 sm:p-3 space-y-1 border-t">
+            <div className="text-xs text-muted-foreground break-all">{displayUrl}</div>
+            <h4 className="font-semibold text-xs sm:text-sm line-clamp-1 break-words" data-testid="text-twitter-title">{title}</h4>
             <p className="text-xs text-muted-foreground line-clamp-2" data-testid="text-twitter-description">
               {truncatedDescription}
             </p>
@@ -542,7 +549,7 @@ function LinkedInPreview({ title, description, image, url }: { title: string; de
         <CardTitle className="text-lg">LinkedIn Preview</CardTitle>
         <CardDescription>How your page appears when shared on LinkedIn</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-4 sm:px-6">
         <div className="border rounded-sm overflow-hidden bg-card">
           {image ? (
             <div className="aspect-[1.91/1] bg-muted flex items-center justify-center">
@@ -550,15 +557,15 @@ function LinkedInPreview({ title, description, image, url }: { title: string; de
             </div>
           ) : (
             <div className="aspect-[1.91/1] bg-muted flex items-center justify-center">
-              <Globe className="w-16 h-16 text-muted-foreground/30" />
+              <Globe className="w-12 sm:w-16 h-12 sm:h-16 text-muted-foreground/30" />
             </div>
           )}
-          <div className="p-3 bg-muted/20 space-y-1 border-t">
-            <h4 className="font-semibold text-sm line-clamp-2" data-testid="text-linkedin-title">{title}</h4>
+          <div className="p-2 sm:p-3 bg-muted/20 space-y-1 border-t">
+            <h4 className="font-semibold text-xs sm:text-sm line-clamp-2 break-words" data-testid="text-linkedin-title">{title}</h4>
             <p className="text-xs text-muted-foreground line-clamp-2" data-testid="text-linkedin-description">
               {truncatedDescription}
             </p>
-            <div className="text-xs text-muted-foreground pt-1">{displayUrl}</div>
+            <div className="text-xs text-muted-foreground pt-1 break-all">{displayUrl}</div>
           </div>
         </div>
       </CardContent>
@@ -569,7 +576,7 @@ function LinkedInPreview({ title, description, image, url }: { title: string; de
 // Loading State Component
 function AnalysisLoadingState() {
   return (
-    <div className="grid lg:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
       <div className="space-y-6">
         <Card>
           <CardHeader>
