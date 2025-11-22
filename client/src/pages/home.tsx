@@ -110,7 +110,7 @@ export default function Home() {
             <div className="flex-1 relative">
               <Globe className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
               <Input
-                type="url"
+                type="text"
                 placeholder="example.com"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
