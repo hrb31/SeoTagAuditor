@@ -93,9 +93,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Validate and generate recommendations
       const validationIssues: ValidationIssue[] = [];
-      let seoScore = 100;
+      
+      // Calculate score based on weighted criteria (0-100 scale)
+      let scorePoints = 0;
+      let maxPoints = 0;
 
-      // Validate title
+      // Title validation (20 points max)
+      maxPoints += 20;
       if (!title) {
         validationIssues.push({
           severity: 'critical',
@@ -103,28 +107,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
           description: 'Every page must have a unique, descriptive title tag. This is crucial for SEO and appears in search results.',
           recommendedValue: 'Add a <title> tag with 50-60 characters describing your page',
         });
-        seoScore -= 20;
-      } else if (title.length < 30) {
+      } else if (title.length < 30 || title.length > 60) {
+        const issue = title.length < 30 ? 'Title Too Short' : 'Title Too Long';
         validationIssues.push({
           severity: 'warning',
-          title: 'Title Too Short',
-          description: 'Title should be 50-60 characters for optimal display in search results.',
+          title: issue,
+          description: title.length < 30 
+            ? 'Title should be 50-60 characters for optimal display in search results.'
+            : 'Titles longer than 60 characters may be truncated in search results.',
           currentValue: `${title.length} characters`,
           recommendedValue: '50-60 characters',
         });
-        seoScore -= 5;
-      } else if (title.length > 60) {
-        validationIssues.push({
-          severity: 'warning',
-          title: 'Title Too Long',
-          description: 'Titles longer than 60 characters may be truncated in search results.',
-          currentValue: `${title.length} characters`,
-          recommendedValue: '50-60 characters',
-        });
-        seoScore -= 5;
+        scorePoints += 15; // Partial credit
+      } else {
+        scorePoints += 20; // Perfect title
       }
 
-      // Validate description
+      // Description validation (20 points max)
+      maxPoints += 20;
       if (!description) {
         validationIssues.push({
           severity: 'critical',
@@ -132,28 +132,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
           description: 'Meta description appears in search results and influences click-through rates.',
           recommendedValue: 'Add a meta description with 150-160 characters summarizing your page content',
         });
-        seoScore -= 20;
-      } else if (description.length < 120) {
+      } else if (description.length < 120 || description.length > 160) {
+        const issue = description.length < 120 ? 'Description Too Short' : 'Description Too Long';
         validationIssues.push({
           severity: 'warning',
-          title: 'Description Too Short',
-          description: 'Meta description should be 150-160 characters to maximize space in search results.',
+          title: issue,
+          description: description.length < 120
+            ? 'Meta description should be 150-160 characters to maximize space in search results.'
+            : 'Descriptions longer than 160 characters may be truncated in search results.',
           currentValue: `${description.length} characters`,
           recommendedValue: '150-160 characters',
         });
-        seoScore -= 5;
-      } else if (description.length > 160) {
-        validationIssues.push({
-          severity: 'warning',
-          title: 'Description Too Long',
-          description: 'Descriptions longer than 160 characters may be truncated in search results.',
-          currentValue: `${description.length} characters`,
-          recommendedValue: '150-160 characters',
-        });
-        seoScore -= 5;
+        scorePoints += 15; // Partial credit
+      } else {
+        scorePoints += 20; // Perfect description
       }
 
-      // Validate canonical URL
+      // Viewport validation (15 points max)
+      maxPoints += 15;
+      if (!viewport) {
+        validationIssues.push({
+          severity: 'critical',
+          title: 'Missing Viewport Meta Tag',
+          description: 'Viewport tag is essential for responsive design and mobile-friendliness.',
+          recommendedValue: 'Add <meta name="viewport" content="width=device-width, initial-scale=1">',
+        });
+      } else if (!viewport.includes('width=device-width')) {
+        validationIssues.push({
+          severity: 'warning',
+          title: 'Viewport Not Optimized',
+          description: 'Viewport should include width=device-width for proper mobile responsiveness.',
+          currentValue: viewport,
+          recommendedValue: 'width=device-width, initial-scale=1',
+        });
+        scorePoints += 10; // Partial credit
+      } else {
+        scorePoints += 15;
+      }
+
+      // Canonical URL (10 points max)
+      maxPoints += 10;
       if (!canonical) {
         validationIssues.push({
           severity: 'warning',
@@ -161,10 +179,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
           description: 'Canonical tags help prevent duplicate content issues by specifying the preferred version of a page.',
           recommendedValue: 'Add a <link rel="canonical"> tag',
         });
-        seoScore -= 5;
+      } else {
+        scorePoints += 10;
       }
 
-      // Validate Open Graph tags
+      // Charset (5 points max)
+      maxPoints += 5;
+      if (!charset) {
+        validationIssues.push({
+          severity: 'warning',
+          title: 'Missing Charset Declaration',
+          description: 'Charset declaration ensures proper text encoding and prevents character display issues.',
+          recommendedValue: 'Add <meta charset="utf-8"> in the <head> section',
+        });
+      } else {
+        scorePoints += 5;
+      }
+
+      // Robots validation (penalty only if blocking)
+      let robotsPenalty = 1.0; // Multiplier (1.0 = no penalty)
+      if (robots) {
+        const robotsLower = robots.toLowerCase();
+        if (robotsLower.includes('noindex')) {
+          validationIssues.push({
+            severity: 'critical',
+            title: 'Page is Blocked from Search Engines',
+            description: 'The robots meta tag contains "noindex", preventing search engines from indexing this page.',
+            currentValue: robots,
+            recommendedValue: 'Remove "noindex" unless intentionally blocking the page from search results',
+          });
+          robotsPenalty = 0.7; // 30% penalty
+        } else if (robotsLower.includes('nofollow')) {
+          validationIssues.push({
+            severity: 'warning',
+            title: 'Links are Not Followed',
+            description: 'The robots meta tag contains "nofollow", preventing search engines from following links on this page.',
+            currentValue: robots,
+          });
+          robotsPenalty = 0.9; // 10% penalty
+        }
+      }
+
+      // Open Graph tags (15 points max)
+      maxPoints += 15;
       if (openGraphTags.length === 0) {
         validationIssues.push({
           severity: 'warning',
@@ -172,38 +229,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
           description: 'Open Graph tags control how your content appears when shared on Facebook, LinkedIn, and other platforms.',
           recommendedValue: 'Add og:title, og:description, og:image, and og:url tags',
         });
-        seoScore -= 10;
       } else {
-        if (!ogTitle) {
+        let ogPoints = 0;
+        if (ogTitle) ogPoints += 4;
+        else {
           validationIssues.push({
             severity: 'suggestion',
             title: 'Missing og:title',
             description: 'Add an Open Graph title for better social media sharing.',
             recommendedValue: 'Add <meta property="og:title" content="Your Page Title">',
           });
-          seoScore -= 3;
         }
-        if (!ogDescription) {
+        if (ogDescription) ogPoints += 4;
+        else {
           validationIssues.push({
             severity: 'suggestion',
             title: 'Missing og:description',
             description: 'Add an Open Graph description for social media previews.',
             recommendedValue: 'Add <meta property="og:description" content="Your description">',
           });
-          seoScore -= 3;
         }
-        if (!ogImage) {
+        if (ogImage) ogPoints += 7;
+        else {
           validationIssues.push({
             severity: 'suggestion',
             title: 'Missing og:image',
             description: 'An image makes your content more engaging when shared on social media.',
             recommendedValue: 'Add <meta property="og:image" content="https://example.com/image.jpg"> (min 1200x630px)',
           });
-          seoScore -= 5;
         }
+        scorePoints += ogPoints;
       }
 
-      // Validate Twitter Card tags
+      // Twitter Card tags (15 points max)
+      maxPoints += 15;
       if (twitterCardTags.length === 0) {
         validationIssues.push({
           severity: 'suggestion',
@@ -211,30 +270,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
           description: 'Twitter Card tags control how your content appears when shared on Twitter/X.',
           recommendedValue: 'Add twitter:card, twitter:title, twitter:description, and twitter:image tags',
         });
-        seoScore -= 5;
-      } else if (!twitterCard) {
-        validationIssues.push({
-          severity: 'suggestion',
-          title: 'Missing twitter:card',
-          description: 'Specify the type of Twitter Card to use.',
-          recommendedValue: 'Add <meta name="twitter:card" content="summary_large_image">',
-        });
-        seoScore -= 2;
+      } else {
+        let twitterPoints = 0;
+        if (twitterCard) twitterPoints += 15;
+        else {
+          validationIssues.push({
+            severity: 'suggestion',
+            title: 'Missing twitter:card',
+            description: 'Specify the type of Twitter Card to use.',
+            recommendedValue: 'Add <meta name="twitter:card" content="summary_large_image">',
+          });
+        }
+        scorePoints += twitterPoints;
       }
 
-      // Validate viewport
-      if (!viewport) {
-        validationIssues.push({
-          severity: 'warning',
-          title: 'Missing Viewport Meta Tag',
-          description: 'Viewport tag is essential for responsive design and mobile-friendliness.',
-          recommendedValue: 'Add <meta name="viewport" content="width=device-width, initial-scale=1">',
-        });
-        seoScore -= 10;
-      }
-
-      // Ensure score doesn't go below 0
-      seoScore = Math.max(0, seoScore);
+      // Calculate final score as percentage with robots penalty applied
+      const baseScore = (scorePoints / maxPoints) * 100;
+      const seoScore = Math.max(0, Math.min(100, Math.round(baseScore * robotsPenalty)));
 
       const analysis: SeoAnalysisResult = {
         url,

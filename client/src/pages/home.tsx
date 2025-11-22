@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Search, Globe, CheckCircle2, AlertTriangle, XCircle, Info, Copy, ExternalLink } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { Search, Globe, CheckCircle2, AlertTriangle, XCircle, Info, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,16 +8,25 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import type { SeoAnalysisResult } from "@shared/schema";
+import { apiRequest } from "@/lib/queryClient";
+import type { SeoAnalysisResult, ValidationIssue } from "@shared/schema";
 
 export default function Home() {
   const [url, setUrl] = useState("");
-  const [analyzedUrl, setAnalyzedUrl] = useState("");
   const { toast } = useToast();
 
-  const { data: analysis, isLoading, error } = useQuery<SeoAnalysisResult>({
-    queryKey: ['/api/analyze', analyzedUrl],
-    enabled: analyzedUrl.length > 0,
+  const analyzeMutation = useMutation<SeoAnalysisResult, Error, { url: string }>({
+    mutationFn: async (data) => {
+      const res = await apiRequest("POST", "/api/analyze", data);
+      return res.json();
+    },
+    onError: (error) => {
+      toast({
+        title: "Analysis Failed",
+        description: error.message || "Unable to analyze the website. Please check the URL and try again.",
+        variant: "destructive",
+      });
+    },
   });
 
   const handleAnalyze = (e: React.FormEvent) => {
@@ -33,7 +42,7 @@ export default function Home() {
     
     try {
       new URL(url);
-      setAnalyzedUrl(url);
+      analyzeMutation.mutate({ url });
     } catch {
       toast({
         title: "Invalid URL",
@@ -49,6 +58,23 @@ export default function Home() {
       title: "Copied",
       description: "Copied to clipboard",
     });
+  };
+
+  const getTagStatus = (issues: ValidationIssue[], relatedTitles: string[], content?: string): 'success' | 'warning' | 'error' | 'info' => {
+    const relatedIssue = issues.find(issue => 
+      relatedTitles.some(title => issue.title.includes(title))
+    );
+    
+    if (relatedIssue) {
+      if (relatedIssue.severity === 'critical') return 'error';
+      if (relatedIssue.severity === 'warning') return 'warning';
+      return 'info';
+    }
+    
+    // If content is "Not set" or "Missing", show info status
+    if (content && (content === 'Not set' || content === 'Missing')) return 'info';
+    
+    return 'success';
   };
 
   return (
@@ -89,15 +115,15 @@ export default function Home() {
               type="submit" 
               size="lg" 
               className="h-14 px-8 rounded-xl"
-              disabled={isLoading}
+              disabled={analyzeMutation.isPending}
               data-testid="button-analyze"
             >
-              {isLoading ? "Analyzing..." : "Analyze"}
+              {analyzeMutation.isPending ? "Analyzing..." : "Analyze"}
             </Button>
           </form>
 
           {/* Example URLs */}
-          {!analyzedUrl && (
+          {!analyzeMutation.data && !analyzeMutation.isPending && (
             <div className="mt-6 text-center">
               <p className="text-sm text-muted-foreground mb-3">Try an example:</p>
               <div className="flex flex-wrap gap-2 justify-center">
@@ -108,7 +134,7 @@ export default function Home() {
                     size="sm"
                     onClick={() => {
                       setUrl(exampleUrl);
-                      setAnalyzedUrl(exampleUrl);
+                      analyzeMutation.mutate({ url: exampleUrl });
                     }}
                     data-testid={`button-example-${exampleUrl}`}
                   >
@@ -122,49 +148,61 @@ export default function Home() {
       </section>
 
       {/* Results Section */}
-      {analyzedUrl && (
+      {(analyzeMutation.isPending || analyzeMutation.data) && (
         <section className="px-4 pb-12">
           <div className="max-w-7xl mx-auto">
-            {error && (
-              <Card className="border-destructive">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-destructive">
-                    <XCircle className="w-5 h-5" />
-                    Analysis Failed
-                  </CardTitle>
-                  <CardDescription>
-                    Unable to analyze the website. Please check the URL and try again.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-            )}
+            {analyzeMutation.isPending && <AnalysisLoadingState />}
 
-            {isLoading && <AnalysisLoadingState />}
-
-            {analysis && !isLoading && (
+            {analyzeMutation.data && (
               <div className="grid lg:grid-cols-2 gap-6">
                 {/* Left Column: Meta Tags & Validation */}
                 <div className="space-y-6">
                   {/* SEO Score */}
-                  <ScoreCard score={analysis.seoScore} />
+                  <ScoreCard score={analyzeMutation.data.seoScore} />
 
                   {/* Basic Meta Tags */}
                   <MetaTagsCard
                     title="Basic SEO Tags"
                     tags={[
-                      { name: "Title", content: analysis.title || "Missing", status: analysis.title ? 'success' : 'error' },
-                      { name: "Description", content: analysis.description || "Missing", status: analysis.description ? 'success' : 'error' },
-                      { name: "Canonical", content: analysis.canonical || "Not set", status: analysis.canonical ? 'success' : 'warning' },
-                      { name: "Robots", content: analysis.robots || "Not set", status: analysis.robots ? 'info' : 'warning' },
+                      { 
+                        name: "Title", 
+                        content: analyzeMutation.data.title || "Missing", 
+                        status: getTagStatus(analyzeMutation.data.validationIssues, ['Missing Title', 'Title Too Short', 'Title Too Long'], analyzeMutation.data.title || "Missing") 
+                      },
+                      { 
+                        name: "Description", 
+                        content: analyzeMutation.data.description || "Missing", 
+                        status: getTagStatus(analyzeMutation.data.validationIssues, ['Missing Meta Description', 'Description Too Short', 'Description Too Long'], analyzeMutation.data.description || "Missing") 
+                      },
+                      { 
+                        name: "Canonical", 
+                        content: analyzeMutation.data.canonical || "Not set", 
+                        status: getTagStatus(analyzeMutation.data.validationIssues, ['Missing Canonical URL'], analyzeMutation.data.canonical || "Not set") 
+                      },
+                      { 
+                        name: "Robots", 
+                        content: analyzeMutation.data.robots || "Not set", 
+                        status: getTagStatus(analyzeMutation.data.validationIssues, ['Page is Blocked', 'Links are Not Followed'], analyzeMutation.data.robots || "Not set") 
+                      },
+                      { 
+                        name: "Viewport", 
+                        content: analyzeMutation.data.viewport || "Not set", 
+                        status: getTagStatus(analyzeMutation.data.validationIssues, ['Missing Viewport', 'Viewport Not Optimized'], analyzeMutation.data.viewport || "Not set") 
+                      },
+                      { 
+                        name: "Charset", 
+                        content: analyzeMutation.data.charset || "Not set", 
+                        status: getTagStatus(analyzeMutation.data.validationIssues, ['Missing Charset'], analyzeMutation.data.charset || "Not set") 
+                      },
                     ]}
                     onCopy={copyToClipboard}
                   />
 
                   {/* Open Graph Tags */}
-                  {analysis.openGraphTags.length > 0 && (
+                  {analyzeMutation.data.openGraphTags.length > 0 && (
                     <MetaTagsCard
                       title="Open Graph Tags"
-                      tags={analysis.openGraphTags.map(tag => ({
+                      tags={analyzeMutation.data.openGraphTags.map(tag => ({
                         name: tag.property,
                         content: tag.content,
                         status: 'success' as const,
@@ -174,10 +212,10 @@ export default function Home() {
                   )}
 
                   {/* Twitter Card Tags */}
-                  {analysis.twitterCardTags.length > 0 && (
+                  {analyzeMutation.data.twitterCardTags.length > 0 && (
                     <MetaTagsCard
                       title="Twitter Card Tags"
-                      tags={analysis.twitterCardTags.map(tag => ({
+                      tags={analyzeMutation.data.twitterCardTags.map(tag => ({
                         name: tag.name,
                         content: tag.content,
                         status: 'success' as const,
@@ -187,32 +225,40 @@ export default function Home() {
                   )}
 
                   {/* Validation Issues */}
-                  <ValidationCard issues={analysis.validationIssues} />
+                  <ValidationCard issues={analyzeMutation.data.validationIssues} />
                 </div>
 
                 {/* Right Column: Previews */}
                 <div className="space-y-6">
                   {/* Google Search Preview */}
                   <GooglePreview
-                    url={analysis.url}
-                    title={analysis.title || "Untitled Page"}
-                    description={analysis.description || "No description available"}
+                    url={analyzeMutation.data.url}
+                    title={analyzeMutation.data.title || "Untitled Page"}
+                    description={analyzeMutation.data.description || "No description available"}
                   />
 
                   {/* Facebook Preview */}
                   <FacebookPreview
-                    title={analysis.ogTitle || analysis.title || "Untitled"}
-                    description={analysis.ogDescription || analysis.description || ""}
-                    image={analysis.ogImage}
-                    url={analysis.url}
+                    title={analyzeMutation.data.ogTitle || analyzeMutation.data.title || "Untitled"}
+                    description={analyzeMutation.data.ogDescription || analyzeMutation.data.description || ""}
+                    image={analyzeMutation.data.ogImage}
+                    url={analyzeMutation.data.url}
                   />
 
                   {/* Twitter Preview */}
                   <TwitterPreview
-                    title={analysis.twitterTitle || analysis.ogTitle || analysis.title || "Untitled"}
-                    description={analysis.twitterDescription || analysis.ogDescription || analysis.description || ""}
-                    image={analysis.twitterImage || analysis.ogImage}
-                    url={analysis.url}
+                    title={analyzeMutation.data.twitterTitle || analyzeMutation.data.ogTitle || analyzeMutation.data.title || "Untitled"}
+                    description={analyzeMutation.data.twitterDescription || analyzeMutation.data.ogDescription || analyzeMutation.data.description || ""}
+                    image={analyzeMutation.data.twitterImage || analyzeMutation.data.ogImage}
+                    url={analyzeMutation.data.url}
+                  />
+
+                  {/* LinkedIn Preview */}
+                  <LinkedInPreview
+                    title={analyzeMutation.data.ogTitle || analyzeMutation.data.title || "Untitled"}
+                    description={analyzeMutation.data.ogDescription || analyzeMutation.data.description || ""}
+                    image={analyzeMutation.data.ogImage}
+                    url={analyzeMutation.data.url}
                   />
                 </div>
               </div>
@@ -478,6 +524,41 @@ function TwitterPreview({ title, description, image, url }: { title: string; des
             <p className="text-xs text-muted-foreground line-clamp-2" data-testid="text-twitter-description">
               {truncatedDescription}
             </p>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// LinkedIn Preview Component
+function LinkedInPreview({ title, description, image, url }: { title: string; description: string; image?: string; url: string }) {
+  const displayUrl = url.replace(/^https?:\/\//, '').split('/')[0];
+  const truncatedDescription = description.length > 150 ? description.slice(0, 147) + '...' : description;
+
+  return (
+    <Card data-testid="card-linkedin-preview">
+      <CardHeader>
+        <CardTitle className="text-lg">LinkedIn Preview</CardTitle>
+        <CardDescription>How your page appears when shared on LinkedIn</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="border rounded-sm overflow-hidden bg-card">
+          {image ? (
+            <div className="aspect-[1.91/1] bg-muted flex items-center justify-center">
+              <img src={image} alt="" className="w-full h-full object-cover" />
+            </div>
+          ) : (
+            <div className="aspect-[1.91/1] bg-muted flex items-center justify-center">
+              <Globe className="w-16 h-16 text-muted-foreground/30" />
+            </div>
+          )}
+          <div className="p-3 bg-muted/20 space-y-1 border-t">
+            <h4 className="font-semibold text-sm line-clamp-2" data-testid="text-linkedin-title">{title}</h4>
+            <p className="text-xs text-muted-foreground line-clamp-2" data-testid="text-linkedin-description">
+              {truncatedDescription}
+            </p>
+            <div className="text-xs text-muted-foreground pt-1">{displayUrl}</div>
           </div>
         </div>
       </CardContent>
