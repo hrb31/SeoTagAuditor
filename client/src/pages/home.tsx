@@ -91,11 +91,10 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2 min-w-0">
             <Search className="w-4 sm:w-5 h-4 sm:h-5 text-primary shrink-0" />
-            <h1 className="text-base sm:text-lg font-semibold truncate">SEO Meta Tag Analyzer</h1>
+            <h1 className="text-base sm:text-lg font-semibold truncate">SEO Analyzer</h1>
           </div>
         </div>
       </header>
-
       {/* Hero/Input Section */}
       <section className="py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mx-auto">
@@ -153,7 +152,6 @@ export default function Home() {
           )}
         </div>
       </section>
-
       {/* Results Section */}
       {(analyzeMutation.isPending || analyzeMutation.data) && (
         <section className="px-4 sm:px-6 lg:px-8 pb-8 sm:pb-12">
